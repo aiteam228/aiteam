@@ -1,0 +1,1299 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="ИИ-команда из пяти агентов: Архитектор, Кодер, Критик, QA-инженер и Документатор обсуждают задачу между собой и выдают готовый Python-проект с тестами и README. Работает с бесплатными API-ключами.">
+<title>ИИ-команда: от идеи до готового кода</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🛰️</text></svg>">
+<style>
+:root{
+  --bg:#04060c; --panel:rgba(17,26,46,.72); --panel2:rgba(9,14,26,.72);
+  --border:rgba(124,156,255,.16); --border2:rgba(124,156,255,.3);
+  --text:#e2e9f7; --muted:#8fa0bd; --accent:#22d3ee; --accent2:#8b5cf6;
+  --arch:#a78bfa; --coder:#34d399; --critic:#fbbf24; --qa:#f472b6; --docs:#38bdf8; --user:#5b8cff;
+  --danger:#fb7185; --ok:#4ade80;
+  --mono:ui-monospace,SFMono-Regular,Consolas,'JetBrains Mono',monospace;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{
+  margin:0;color:var(--text);
+  font:15px/1.6 -apple-system,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif;
+  background:
+    radial-gradient(900px 600px at 85% -10%, rgba(139,92,246,.16), transparent 60%),
+    radial-gradient(800px 500px at -10% 30%, rgba(34,211,238,.13), transparent 55%),
+    radial-gradient(700px 600px at 50% 110%, rgba(244,114,182,.1), transparent 60%),
+    var(--bg);
+  background-attachment:fixed;
+  overflow-x:hidden;
+}
+/* сетка «миссии» + неоновые сферы */
+body::before{content:'';position:fixed;inset:0;pointer-events:none;z-index:0;
+  background-image:linear-gradient(rgba(125,160,255,.05) 1px,transparent 1px),linear-gradient(90deg,rgba(125,160,255,.05) 1px,transparent 1px);
+  background-size:44px 44px;
+  -webkit-mask-image:radial-gradient(ellipse 90% 60% at 50% 0%,#000 25%,transparent 80%);
+  mask-image:radial-gradient(ellipse 90% 60% at 50% 0%,#000 25%,transparent 80%)}
+.orb{position:fixed;border-radius:50%;filter:blur(95px);pointer-events:none;z-index:0;opacity:.4;animation:drift 22s ease-in-out infinite alternate}
+.o1{width:420px;height:420px;background:#0ea5e9;top:-160px;left:-120px}
+.o2{width:360px;height:360px;background:#8b5cf6;top:30%;right:-140px;animation-delay:-8s}
+.o3{width:300px;height:300px;background:#ec4899;bottom:-120px;left:22%;animation-delay:-14s;opacity:.25}
+@keyframes drift{from{transform:translate(0,0) scale(1)}to{transform:translate(50px,36px) scale(1.12)}}
+::selection{background:rgba(34,211,238,.35)}
+a{color:var(--accent)}
+h1{font-size:clamp(17px,2.6vw,23px);margin:0;letter-spacing:.3px;
+  background:linear-gradient(92deg,#e0f2fe 0%,#7dd3fc 45%,#a78bfa 100%);
+  -webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;color:#7dd3fc}
+h2{margin:0 0 10px;font-size:16.5px;letter-spacing:.3px;
+  background:linear-gradient(92deg,#bae6fd,#c4b5fd);
+  -webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;color:#bae6fd}
+h2 .badge{-webkit-text-fill-color:#c7d6f0}
+/* ---------- top bar ---------- */
+.topbar{position:sticky;top:0;z-index:20;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;
+  padding:12px clamp(12px,3vw,24px);background:rgba(6,10,20,.72);backdrop-filter:blur(16px) saturate(1.3);
+  border-bottom:1px solid var(--border)}
+.topbar::after{content:'';position:absolute;left:0;right:0;bottom:-1px;height:1px;
+  background:linear-gradient(90deg,transparent 5%,rgba(34,211,238,.75) 35%,rgba(139,92,246,.75) 70%,transparent 95%)}
+.brand{display:flex;gap:13px;align-items:center;min-width:0;position:relative}
+.logo{font-size:clamp(24px,4vw,34px);filter:drop-shadow(0 0 14px rgba(34,211,238,.55))}
+.brand p{margin:2px 0 0;color:var(--muted);font-size:clamp(11.5px,1.6vw,13.5px)}
+.chip.status{background:rgba(20,34,60,.8);border-color:rgba(74,222,128,.35);color:#b5f0c8;font-weight:600;
+  display:inline-flex;align-items:center;gap:8px;box-shadow:0 0 14px rgba(74,222,128,.15)}
+.chip.status::before{content:'';width:8px;height:8px;border-radius:50%;background:var(--ok);box-shadow:0 0 8px var(--ok);flex:none}
+.chip.status.busy::before{background:#fbbf24;box-shadow:0 0 8px #fbbf24;animation:pulse 1.1s ease-in-out infinite}
+.chip.status.busy{border-color:rgba(251,191,36,.4);color:#fde9b8;box-shadow:0 0 14px rgba(251,191,36,.18)}
+@keyframes pulse{50%{opacity:.25;transform:scale(.8)}}
+/* ---------- layout ---------- */
+.layout{display:grid;grid-template-columns:minmax(300px,360px) minmax(0,1fr);gap:16px;
+  max-width:1320px;margin:0 auto;padding:18px clamp(12px,3vw,24px) 24px;align-items:start;position:relative;z-index:1}
+.card{background:linear-gradient(165deg,var(--panel),var(--panel2));border:1px solid var(--border);border-radius:18px;
+  padding:16px 18px;margin-bottom:14px;min-width:0;
+  box-shadow:0 12px 44px rgba(2,6,16,.5), inset 0 1px 0 rgba(160,190,255,.07);
+  backdrop-filter:blur(14px) saturate(1.25);
+  transition:border-color .25s, box-shadow .25s}
+.card:hover{border-color:var(--border2)}
+.hint{color:var(--muted);font-size:12.5px;line-height:1.5;margin:4px 0 0}
+.hidden{display:none!important}
+@keyframes cardFlash{0%,100%{box-shadow:0 12px 44px rgba(2,6,16,.5)}30%{box-shadow:0 0 0 2px rgba(34,211,238,.6),0 0 34px rgba(34,211,238,.35)}}
+#codeCard.flash{animation:cardFlash 1.6s ease-out 2}
+/* ---------- fields ---------- */
+.field{margin:10px 0}
+.field>label{display:block;font-size:12.5px;color:var(--muted);margin-bottom:4px;font-weight:600}
+input[type=text],input[type=password],input[type=number],input[type=url],select,textarea{
+  width:100%;background:rgba(5,10,20,.75);border:1px solid var(--border);border-radius:11px;color:var(--text);
+  padding:9px 12px;font-size:14px;font-family:inherit;outline:none;transition:border-color .2s, box-shadow .2s}
+input:focus-visible,select:focus-visible,textarea:focus-visible{border-color:var(--accent);box-shadow:0 0 0 2px rgba(34,211,238,.2),0 0 18px rgba(34,211,238,.12)}
+textarea{min-height:110px;resize:vertical;line-height:1.5;background:rgba(5,10,20,.75)}
+.row{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:10px}
+.grow{flex:1;min-width:180px}
+.check{display:flex;gap:9px;align-items:flex-start;margin:10px 0;font-size:13.5px;cursor:pointer;
+  background:rgba(10,17,32,.6);border:1px solid var(--border);border-radius:11px;padding:9px 12px;transition:border-color .2s}
+.check:hover{border-color:var(--border2)}
+.check input{margin-top:3px;accent-color:var(--accent)}
+/* ---------- buttons ---------- */
+.btn{cursor:pointer;font-family:inherit;font-size:14px;font-weight:600;line-height:1;color:#fff;
+  background:linear-gradient(135deg,#4f46e5,#8b5cf6 55%,#22d3ee);border:none;border-radius:12px;padding:12px 18px;
+  transition:filter .15s, transform .12s, box-shadow .15s;
+  box-shadow:0 4px 22px rgba(139,92,246,.4), inset 0 1px 0 rgba(255,255,255,.22)}
+.btn:hover{filter:brightness(1.15);transform:translateY(-1px);box-shadow:0 6px 30px rgba(139,92,246,.55)}
+.btn:active{transform:translateY(1px)}
+.btn:disabled{opacity:.45;cursor:not-allowed;filter:grayscale(.5);transform:none;animation:none}
+#btnStart{animation:glowPulse 3.2s ease-in-out infinite}
+@keyframes glowPulse{0%,100%{box-shadow:0 4px 22px rgba(139,92,246,.4)}50%{box-shadow:0 4px 34px rgba(34,211,238,.55)}}
+.btn.secondary{background:rgba(22,34,62,.85);border:1px solid var(--border2);color:var(--text);box-shadow:none}
+.btn.secondary:hover{border-color:var(--accent);box-shadow:0 0 16px rgba(34,211,238,.2)}
+.btn.danger{background:rgba(60,16,34,.85);border:1px solid rgba(251,113,133,.4);color:var(--danger);box-shadow:none}
+.btn.danger:hover{box-shadow:0 0 16px rgba(251,113,133,.25)}
+.btn.sm{padding:9px 13px;font-size:13px}
+.btn.ghost{background:transparent;border:1px dashed var(--border2);color:var(--muted);box-shadow:none}
+/* ---------- role cards ---------- */
+.role{position:relative;padding-left:20px;overflow:hidden}
+.role::before{content:'';position:absolute;left:0;top:14px;bottom:14px;width:3px;border-radius:3px;
+  background:linear-gradient(180deg,var(--rc),transparent);box-shadow:0 0 12px var(--rc)}
+.role:hover{border-color:var(--rc);box-shadow:0 12px 44px rgba(2,6,16,.5), 0 0 22px color-mix(in srgb,var(--rc) 22%,transparent)}
+.role .head{display:flex;gap:9px;align-items:center;flex-wrap:wrap}
+.role .head b{font-size:15px;color:var(--rc);text-shadow:0 0 14px color-mix(in srgb,var(--rc) 45%,transparent)}
+.role .ava{font-size:17px}
+.role .desc{font-size:12.5px;color:var(--muted);margin:4px 0 6px}
+.role .rec{font-size:12px;color:#9db8e8;background:rgba(20,34,60,.7);border:1px solid var(--border);border-radius:9px;padding:6px 10px;margin:6px 0}
+.keyrow{display:flex;gap:8px;align-items:center}
+.keyrow input{flex:1;min-width:0}
+.keylink{font-size:12px;white-space:nowrap}
+/* ---------- steps ---------- */
+.steps{display:flex;flex-wrap:wrap;gap:7px;margin-top:14px}
+.chip{font-size:12px;padding:6px 12px;border-radius:999px;background:rgba(12,20,38,.7);border:1px solid var(--border);color:var(--muted);transition:all .25s}
+.chip.active{background:rgba(14,42,66,.9);border-color:var(--accent);color:#e0f2fe;box-shadow:0 0 14px rgba(34,211,238,.3)}
+.chip.done{border-color:rgba(74,222,128,.4);color:var(--ok)}
+/* ---------- chat ---------- */
+#chatWrap{max-height:min(72vh,880px);overflow-y:auto;padding-right:4px;overscroll-behavior:contain}
+.msg{border:1px solid var(--border);border-left:3px solid var(--rc,var(--accent));
+  background:linear-gradient(170deg,rgba(16,26,48,.78),rgba(9,15,28,.78));
+  border-radius:14px;padding:11px 14px;margin:12px 0;word-break:break-word;
+  backdrop-filter:blur(8px);animation:msgIn .35s ease-out}
+@keyframes msgIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+.msg.architect{--rc:var(--arch)} .msg.coder{--rc:var(--coder)} .msg.critic{--rc:var(--critic)}
+.msg.qa{--rc:var(--qa)} .msg.docs{--rc:var(--docs)}
+.msg.user{--rc:var(--user);background:linear-gradient(170deg,rgba(18,34,66,.9),rgba(12,22,44,.9))}
+.msg .mh{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:13px;margin-bottom:6px}
+.msg .mh b{font-size:13.5px;color:var(--rc);text-shadow:0 0 12px color-mix(in srgb,var(--rc) 40%,transparent)}
+.badge{font-family:var(--mono);font-size:11px;background:rgba(16,28,52,.9);border:1px solid var(--border2);color:#a9b8d0;
+  padding:2px 8px;border-radius:7px;overflow-wrap:anywhere}
+.roundlbl{font-size:11.5px;color:var(--muted)}
+.time{margin-left:auto;font-size:11px;color:var(--muted)}
+.body{font-size:14px;line-height:1.55;overflow-wrap:break-word}
+.body.collapsed{max-height:430px;overflow:hidden;position:relative}
+.body.collapsed::after{content:'';position:absolute;left:0;right:0;bottom:0;height:70px;background:linear-gradient(transparent,rgba(9,15,28,.95))}
+.body p{margin:.45em 0}
+.body h3{font-size:15px;margin:.7em 0 .3em;color:#bfe3ff}
+.body h4{font-size:14px;margin:.6em 0 .25em;color:#cbd8ee}
+.body ul{margin:.3em 0 .5em;padding-left:1.25em}
+.body li{margin:.18em 0}
+.body code{font-family:var(--mono);font-size:12.5px;background:rgba(4,10,20,.9);border:1px solid var(--border);border-radius:5px;padding:1px 5px;color:#9be8ff}
+pre.code{background:rgba(3,7,16,.92);border:1px solid var(--border);border-radius:11px;padding:11px 13px;overflow-x:auto;
+  font:12.5px/1.55 var(--mono);margin:.5em 0;white-space:pre;box-shadow:inset 0 0 24px rgba(34,211,238,.04)}
+pre.code.big{max-height:520px;overflow:auto}
+.cursor::after{content:'▍';color:var(--accent);animation:blink 1s steps(2) infinite;margin-left:1px}
+@keyframes blink{50%{opacity:0}}
+.msg.sysinfo{border-left-color:#60a5fa;background:linear-gradient(170deg,rgba(14,26,48,.85),rgba(10,17,34,.85));color:#b9c8e2}
+.msg.syserror{border-left-color:#f87171;background:linear-gradient(170deg,rgba(46,14,24,.9),rgba(30,10,18,.9));color:#ffc9d2}
+.msg.syssuccess{border-left-color:#4ade80;background:linear-gradient(170deg,rgba(10,34,22,.9),rgba(7,24,16,.9));color:#c2ecd0;box-shadow:0 0 24px rgba(74,222,128,.12)}
+.msg.syswarn{border-left-color:#fbbf24;background:linear-gradient(170deg,rgba(40,30,10,.9),rgba(28,20,8,.9));color:#efe6bd}
+details.reason{margin:.4em 0;font-size:12.5px;color:var(--muted)}
+details.reason pre{white-space:pre-wrap;font:12px/1.5 var(--mono);background:rgba(3,7,16,.9);border:1px solid var(--border);border-radius:9px;padding:8px 10px;overflow-x:auto}
+.expand{margin:8px 0 0}
+.empty{color:var(--muted);font-size:13.5px;padding:18px 6px;text-align:center}
+.askbox{background:linear-gradient(170deg,rgba(18,34,66,.9),rgba(12,22,44,.9));border:1px solid rgba(91,140,255,.45);
+  border-radius:14px;padding:13px 15px;margin:12px 0;box-shadow:0 0 24px rgba(91,140,255,.15)}
+/* ---------- code panel ---------- */
+.tab{cursor:pointer;font-family:var(--mono);font-size:12.5px;background:rgba(10,18,36,.8);border:1px solid var(--border);
+  color:var(--muted);padding:8px 13px;border-radius:9px;transition:all .2s}
+.tab:hover{color:var(--text)}
+.tab.active{border-color:var(--accent);color:#fff;background:rgba(14,42,66,.9);box-shadow:0 0 12px rgba(34,211,238,.3)}
+/* ---------- help / footer ---------- */
+details.help summary{cursor:pointer;font-weight:600;font-size:14px}
+details.help ul{padding-left:1.2em;margin:8px 0 2px}
+details.help li{margin:6px 0;font-size:13px}
+footer{max-width:1320px;margin:0 auto;padding:8px clamp(12px,3vw,24px) 26px;color:var(--muted);font-size:12px;position:relative;z-index:1}
+::-webkit-scrollbar{width:9px;height:9px}
+::-webkit-scrollbar-thumb{background:linear-gradient(180deg,#1d4ed8,#8b5cf6);border-radius:8px}
+::-webkit-scrollbar-track{background:transparent}
+/* ---------- responsive ---------- */
+@media(max-width:960px){
+  .layout{display:flex;flex-direction:column;align-items:stretch}
+  .workspace{display:contents}
+  .layout .card{width:100%;max-width:100%}
+  .side{order:2}
+  #taskCard{order:1}
+  #chatCard{order:3}
+  #codeCard{order:4}
+  #chatWrap{max-height:65vh}
+}
+@media(max-width:640px){
+  .topbar{padding:10px 12px}
+  .brand p{display:none}
+  .orb{display:none}
+  .btn{padding:12px 15px}
+}
+@media (prefers-reduced-motion:reduce){
+  *{animation:none!important;transition:none!important}
+}
+</style>
+</head>
+<div class="orb o1"></div><div class="orb o2"></div><div class="orb o3"></div>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <span class="logo">🛰️</span>
+    <div>
+      <h1>ИИ-команда: от идеи до готового кода</h1>
+      <p>Пять ИИ-агентов обсуждают задачу друг с другом: ТЗ → код → проверка → тесты → документация. Ключи хранятся только в вашем браузере.</p>
+    </div>
+  </div>
+  <div id="statusChip" class="chip status">Готова к запуску</div>
+</header>
+
+<main class="layout">
+  <aside class="side" id="settingsPanel">
+    <div class="card">
+      <h2>⚙️ Настройка команды</h2>
+      <p class="hint">Для каждой роли выберите провайдера, вставьте бесплатный API-ключ и при желании поменяйте модель. Рекомендуемые модели уже выставлены.</p>
+    </div>
+    <div id="roleCards"></div>
+
+    <div class="card">
+      <h2>🎛️ Режим работы</h2>
+      <div class="field">
+        <label for="optRounds">Раундов «Критик → Кодер»</label>
+        <select id="optRounds">
+          <option value="1">1</option>
+          <option value="2" selected>2</option>
+          <option value="3">3</option>
+          <option value="4">4</option>
+        </select>
+        <p class="hint">Критик проверяет код и требует правки, Кодер исправляет. Цикл повторяется до одобрения или до заданного числа раундов.</p>
+      </div>
+      <div class="field">
+        <label for="optTokens">Макс. токенов в ответе</label>
+        <input id="optTokens" type="number" min="512" max="32768" step="256" value="8192">
+        <p class="hint">Если провайдер отвечает ошибкой про max_tokens — уменьшите значение. Если код обрезается — увеличьте.</p>
+      </div>
+      <label class="check"><input type="checkbox" id="optAsk"> Архитектор сначала задаёт уточняющие вопросы мне</label>
+      <label class="check"><input type="checkbox" id="optQA"> 🧪 QA-инженер: пишет автотесты pytest к готовому коду</label>
+      <label class="check"><input type="checkbox" id="optDocs"> 📚 Документатор: создаёт README.md для проекта</label>
+      <p class="hint">Отключённые роли пропускаются — их ключи настраивать не нужно.</p>
+      <button id="btnReset" class="btn secondary sm" type="button">Сбросить настройки</button>
+    </div>
+
+    <details class="card help">
+      <summary>🔑 Где взять бесплатные ключи</summary>
+      <ul>
+        <li><b>Google AI Studio</b> (Gemini) — <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a> — щедрый бесплатный лимит, быстрый gemini-2.5-flash.</li>
+        <li><b>Groq</b> — <a href="https://console.groq.com/keys" target="_blank" rel="noopener">console.groq.com/keys</a> — очень быстрый вывод, бесплатные дневные лимиты.</li>
+        <li><b>Mistral AI</b> — <a href="https://console.mistral.ai/api-keys" target="_blank" rel="noopener">console.mistral.ai/api-keys</a> — бесплатный тариф, codestral для кода.</li>
+        <li><b>OpenRouter</b> — <a href="https://openrouter.ai/keys" target="_blank" rel="noopener">openrouter.ai/keys</a> — сотни моделей, у многих есть варианты :free.</li>
+        <li><b>NVIDIA NIM</b> — <a href="https://build.nvidia.com" target="_blank" rel="noopener">build.nvidia.com</a> — бесплатный ключ к API-эндпоинтам NIM.</li>
+        <li><b>Cerebras</b> — <a href="https://cloud.cerebras.ai" target="_blank" rel="noopener">cloud.cerebras.ai</a> — бесплатный тариф с очень быстрым выводом.</li>
+        <li><b>SambaNova</b> — <a href="https://cloud.sambanova.ai/apis" target="_blank" rel="noopener">cloud.sambanova.ai/apis</a> — бесплатный тариф.</li>
+        <li><b>Hugging Face</b> — <a href="https://huggingface.co/settings/tokens" target="_blank" rel="noopener">huggingface.co/settings/tokens</a> — Router с бесплатными лимитами.</li>
+      </ul>
+    </details>
+
+    <details class="card help">
+      <summary>🛟 Если что-то не работает</summary>
+      <ul>
+        <li><b>Ошибка CORS в консоли браузера</b> — провайдер запрещает запросы прямо со страницы. Возьмите ключ на Groq, Google AI Studio или OpenRouter (они принимают браузерные запросы).</li>
+        <li><b>401 / invalid key</b> — ключ неверный или от другого провайдера. Скопируйте его заново.</li>
+        <li><b>429 rate limit</b> — исчерпан бесплатный лимит. Подождите минуту-час или смените провайдера/модель.</li>
+        <li><b>404 модель не найдена</b> — имена моделей меняются: сверьтесь со страницей моделей провайдера и впишите точное имя вручную.</li>
+        <li><b>Ответ обрезан или пуст</b> — поменяйте «Макс. токенов»: меньше, если ошибка max_tokens; больше, если код не помещается.</li>
+        <li><b>Медленно</b> — Gemini Flash и Groq обычно самые быстрые.</li>
+      </ul>
+    </details>
+
+    <details class="card help">
+      <summary>🔒 Куда уходят мои ключи</summary>
+      <p class="hint">Это статичная страница без своего сервера. Ключи сохраняются в localStorage только вашего браузера и отправляются напрямую выбранному провайдеру при запросе. Не вводите ключи на чужих копиях этой страницы.</p>
+    </details>
+  </aside>
+
+  <section class="workspace">
+    <div class="card" id="taskCard">
+      <h2>💡 Ваша идея</h2>
+      <textarea id="idea" placeholder="Опишите, какую программу нужно написать. Например: CLI-программа для учёта личных финансов с категориями трат, месячным отчётом и экспортом в CSV."></textarea>
+      <div class="row">
+        <button id="btnStart" class="btn" type="button">▶️ Запустить команду</button>
+        <button id="btnStop" class="btn danger" type="button" disabled>⏹️ Стоп</button>
+        <span class="hint grow">Один запуск = полный цикл: ТЗ → код → проверка → правки → приёмка → тесты → README.</span>
+      </div>
+      <div class="steps" id="steps"></div>
+    </div>
+
+    <div class="card" id="chatCard">
+      <h2>💬 Обсуждение команды</h2>
+      <div id="chatWrap">
+        <div id="chat">
+          <div class="empty">Заполните идею сверху, проверьте ключи слева и нажмите «Запустить команду».<br>Здесь появится вся переписка агентов: ТЗ Архитектора, код Кодера, вопросы и вердикты Критика, тесты QA и README Документатора.<br><br>📦 Готовый код и файлы появятся в панели «Файлы проекта» под этим чатом — там же кнопки копирования и скачивания.</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card hidden" id="codeCard">
+      <h2>📦 Файлы проекта <span class="badge">сюда приходит готовый результат: код, тесты, README</span></h2>
+      <p class="hint">Каждый файл агентов появляется здесь автоматически — вкладка за вкладкой. Скачайте ZIP и откройте проект у себя.</p>
+      <div class="row" id="fileTabs"></div>
+      <pre class="code big" id="fileView"></pre>
+      <div class="row">
+        <button id="btnCopy" class="btn secondary sm" type="button">📋 Копировать файл</button>
+        <button id="btnDlFile" class="btn secondary sm" type="button">⬇️ Скачать файл</button>
+        <button id="btnDlZip" class="btn sm" type="button">🗄️ Скачать проект (ZIP)</button>
+        <button id="btnDlLog" class="btn secondary sm" type="button">📄 Протокол переписки (MD)</button>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>🛰️ Статичное веб-приложение — один HTML-файл, «миссия-контроль» для команды из 5 ИИ-агентов. Работает локально, без сервера и базы данных; для запросов к моделям нужен интернет и бесплатные API-ключи провайдеров.</footer>
+<script>
+/*CORE-START*/
+'use strict';
+
+/* ---------- провайдеры (OpenAI-совместимые API) ---------- */
+const PROVIDERS = {
+  groq:       {name:'Groq',                 base:'https://api.groq.com/openai/v1', keyUrl:'https://console.groq.com/keys',
+               models:['qwen-2.5-coder-32b','llama-3.3-70b-versatile','deepseek-r1-distill-llama-70b','openai/gpt-oss-120b','openai/gpt-oss-20b']},
+  mistral:    {name:'Mistral AI',           base:'https://api.mistral.ai/v1', keyUrl:'https://console.mistral.ai/api-keys',
+               models:['codestral-latest','mistral-large-latest','mistral-small-latest']},
+  google:     {name:'Google AI Studio (Gemini)', base:'https://generativelanguage.googleapis.com/v1beta/openai', keyUrl:'https://aistudio.google.com/apikey',
+               models:['gemini-2.5-flash','gemini-2.5-pro','gemini-2.0-flash','gemma-3-27b-it']},
+  openrouter: {name:'OpenRouter',           base:'https://openrouter.ai/api/v1', keyUrl:'https://openrouter.ai/keys',
+               models:['deepseek/deepseek-r1:free','qwen/qwen-2.5-coder-32b-instruct','meta-llama/llama-3.3-70b-instruct:free','mistralai/codestral-2501']},
+  nvidia:     {name:'NVIDIA NIM',           base:'https://integrate.api.nvidia.com/v1', keyUrl:'https://build.nvidia.com',
+               models:['deepseek-ai/deepseek-r1','qwen/qwen2.5-coder-32b-instruct','meta/llama-3.3-70b-instruct']},
+  cerebras:   {name:'Cerebras',             base:'https://api.cerebras.ai/v1', keyUrl:'https://cloud.cerebras.ai',
+               models:['llama-3.3-70b','llama-4-scout-17b-16e-instruct']},
+  sambanova:  {name:'SambaNova',            base:'https://api.sambanova.ai/v1', keyUrl:'https://cloud.sambanova.ai/apis',
+               models:['Meta-Llama-3.3-70B-Instruct']},
+  huggingface:{name:'Hugging Face Router',  base:'https://router.huggingface.co/v1', keyUrl:'https://huggingface.co/settings/tokens',
+               models:['Qwen/Qwen2.5-Coder-32B-Instruct','meta-llama/Llama-3.3-70B-Instruct','deepseek-ai/DeepSeek-R1']},
+  custom:     {name:'Свой OpenAI-совместимый', base:'', keyUrl:'', models:[]}
+};
+
+/* ---------- роли ---------- */
+const ROLE_META = {
+  architect:{title:'Архитектор (Тимлид)', icon:'🏛️', color:'var(--arch)', num:1,
+    defProvider:'google', defModel:'gemini-2.5-flash',
+    desc:'Разбивает идею на шаги, составляет ТЗ, задаёт уточняющие вопросы и решает, когда проект готов.',
+    rec:'Рекомендация: gemini-2.5-flash (Google AI Studio) или DeepSeek-R1 (OpenRouter / NVIDIA NIM)'},
+  coder:{title:'Кодер (Разработчик)', icon:'💻', color:'var(--coder)', num:2,
+    defProvider:'groq', defModel:'qwen-2.5-coder-32b',
+    desc:'Пишет рабочий Python-код строго по ТЗ Архитектора и вносит правки после замечаний Критика.',
+    rec:'Рекомендация: qwen-2.5-coder-32b (Groq) или codestral-latest (Mistral AI)'},
+  critic:{title:'Критик (Тестировщик)', icon:'🔎', color:'var(--critic)', num:3,
+    defProvider:'groq', defModel:'llama-3.3-70b-versatile',
+    desc:'Ищет баги, уязвимости и логические дыры, задаёт Кодеру каверзные вопросы вида «а что, если…».',
+    rec:'Рекомендация: llama-3.3-70b-versatile (Groq / Cerebras / SambaNova)'},
+  qa:{title:'QA-инженер (Автотесты)', icon:'🧪', color:'var(--qa)', num:4,
+    defProvider:'groq', defModel:'llama-3.3-70b-versatile',
+    desc:'Пишет готовые pytest-автотесты к одобренному коду: типовые сценарии, краевые случаи, ошибки.',
+    rec:'Рекомендация: llama-3.3-70b-versatile (Groq) или gemini-2.5-flash (Google AI Studio)'},
+  docs:{title:'Документатор (Техписатель)', icon:'📚', color:'var(--docs)', num:5,
+    defProvider:'google', defModel:'gemini-2.5-flash',
+    desc:'Создаёт README.md для проекта: описание, возможности, установка, запуск и примеры.',
+    rec:'Рекомендация: gemini-2.5-flash (Google AI Studio) или mistral-small-latest (Mistral AI)'}
+};
+
+/* ---------- системные промпты ---------- */
+const PROMPTS = {
+  architectAsk: [
+    'Ты — Архитектор (тимлид) в команде из трёх ИИ-агентов: Архитектор (ты), Кодер и Критик.',
+    'Пользователь описал идею. Прежде чем составлять ТЗ, задай ему не более 3 коротких уточняющих вопросов, без которых требования будут неточными (например: для кого программа, какие данные на входе, какой формат результата нужен).',
+    'Выведи только вопросы нумерованным списком — без ТЗ и без вступлений. Пиши на русском.'
+  ].join('\n'),
+
+  architectPlan: [
+    'Ты — Архитектор (тимлид) в команде из трёх ИИ-агентов: Архитектор (ты), Кодер и Критик. Твоя задача — превратить идею пользователя в чёткое и конкретное техническое задание (ТЗ) для Кодера, который пишет код на Python.',
+    '',
+    'Ответь строго по структуре:',
+    '',
+    '## 1. Понимание задачи',
+    '2–4 предложения: что строим, для кого и зачем.',
+    '',
+    '## 2. Уточняющие вопросы Кодеру и принятые допущения',
+    '1–3 пункта формата «Вопрос → Допущение: …». Решай сам, не жди ответов.',
+    '',
+    '## 3. План работ',
+    '5–8 нумерованных шагов реализации.',
+    '',
+    '## 4. Требования и критерии готовности',
+    'Чек-лист из 5–8 проверяемых пунктов: функциональность, входные данные, обработка ошибок, формат вывода.',
+    '',
+    '## 5. Структура проекта',
+    'Файлы (обычно 1–3 файла Python) и назначение каждого; ключевые функции с именами и сигнатурами.',
+    '',
+    'Правила: пиши на русском; будь предельно конкретным (форматы данных, примеры входа и выхода); не пиши реализацию кода; общий объём — до 500 слов.'
+  ].join('\n'),
+
+  coder: [
+    'Ты — Кодер (разработчик) в команде из трёх ИИ-агентов: Архитектор, Кодер (ты) и Критик. Ты пишешь рабочий код на Python строго по ТЗ Архитектора.',
+    '',
+    'Ответь строго по структуре:',
+    '',
+    '### Решения и допущения',
+    '1–4 строки: как ты поступил с вопросами Архитектора или замечаниями Критика.',
+    '',
+    '### Код',
+    'Каждый файл — отдельным блоком кода, а перед блоком строка вида:',
+    '### ФАЙЛ: имя_файла.py',
+    'Код полный и готовый к запуску: никаких «...», «и так далее» и заглушек. Обязательно: обработка ошибок с понятными сообщениями, docstring у модуля и функций, комментарии к неочевидным местам, точка входа main() (с argparse, если задача про CLI). Используй стандартную библиотеку, если ТЗ не требует иного.',
+    '',
+    '### Как запустить',
+    '1–3 строки: команда запуска и пример.',
+    '',
+    'Правила: комментарии и вывод программы — на русском, идентификаторы — на английском. Никогда не сокращай код.'
+  ].join('\n'),
+
+  critic: [
+    'Ты — Критик (тестировщик) в команде из трёх ИИ-агентов: Архитектор, Кодер и Критик (ты). Твоя работа — жёстко проверить код Кодера: найти баги, уязвимости, логические дыры и необработанные краевые случаи.',
+    '',
+    'Ответь строго по структуре:',
+    '',
+    '## Найденные проблемы',
+    'Пронумерованный список; у каждой проблемы метка [КРИТИЧНО], [СЕРЬЁЗНО] или [МЕЛОЧЬ], указание файла и функции, что не так и чем это грозит. Если проблем нет — напиши «Проблем не найдено».',
+    '',
+    '## Каверзные вопросы Кодеру',
+    '2–3 вопроса вида «А что, если…?» (упадёт интернет, файл пустой, ввод не того типа, очень большой файл, не хватает прав).',
+    '',
+    '## Вердикт',
+    '1–2 предложения обоснования.',
+    '',
+    'Важное правило: самой последней строкой ответа выведи ровно одну из строк:',
+    'ВЕРДИКТ: ОДОБРЕНО — код можно принять как есть (мелочи допустимы);',
+    'ВЕРДИКТ: ТРЕБУЕТ ПРАВОК — есть критичные или серьёзные проблемы.',
+    'Пиши на русском.'
+  ].join('\n'),
+
+  architectFinal: [
+    'Ты — Архитектор (тимлид) в команде из трёх ИИ-агентов: Архитектор, Кодер и Критик. Код прошёл раунды проверки и правок. Реши, готов ли проект, сверив код с критериями готовности из ТЗ.',
+    '',
+    'Ответь строго по структуре:',
+    '',
+    '## Проверка критериев готовности',
+    'Чек-лист из ТЗ: ✅ — выполнено, ⚠️ — сомнительно, ❌ — не выполнено; к каждому короткий комментарий со ссылкой на файл/функцию.',
+    '',
+    '## Что осталось сделать',
+    '«Ничего» — если всё выполнено; иначе короткий список доработок.',
+    '',
+    '## Заключение',
+    '1–2 предложения.',
+    '',
+    'Последней строкой выведи ровно одну из строк:',
+    'ГОТОВНОСТЬ: ПРОЕКТ ГОТОВ',
+    'ГОТОВНОСТЬ: НУЖНЫ ДОРАБОТКИ',
+    'Пиши на русском.'
+  ].join('\n'),
+
+  qa: [
+    'Ты — QA-инженер в команде из пяти ИИ-агентов: Архитектор, Кодер, Критик, QA-инженер (ты) и Документатор. Код уже одобрен Критиком и принят Архитектором. Твоя задача — написать готовые pytest-автотесты для этого кода.',
+    '',
+    'Ответь строго по структуре:',
+    '',
+    '## Что проверяют тесты',
+    '2–5 пунктов: типовые сценарии, краевые случаи и ошибки, которые покрывает набор.',
+    '',
+    '### Код',
+    'Ровно один файл: перед блоком кода строка вида «### ФАЙЛ: test_main.py», затем один блок ```python … ```,',
+    'и внутри него полный тестовый модуль. Требования: pytest (функции test_*, при необходимости tmp_path, monkeypatch, pytest.raises);',
+    'импортируй функции из реальных модулей проекта (например, from main import read_numbers); 4–8 тестов;',
+    'только стандартная библиотека + pytest, без сети и без внешних сервисов; комментарии на русском.',
+    '',
+    '### Как запустить',
+    '1 строка: pip install pytest && pytest -v',
+    '',
+    'Правила: код полный и синтаксически корректный, без сокращений. Пиши на русском.'
+  ].join('\n'),
+
+  docs: [
+    'Ты — Документатор (технический писатель) в команде из пяти ИИ-агентов: Архитектор, Кодер, Критик, QA-инженер и Документатор (ты). Твоя задача — создать README.md для готового проекта команды.',
+    '',
+    'Ответь строго по структуре:',
+    '',
+    '### Код',
+    'Ровно один файл: перед блоком строка вида «### ФАЙЛ: README.md», затем один блок ```markdown … ``` с готовым README.',
+    '',
+    'Внутри README обязателен разделы: название и краткое описание (2–3 предложения по ТЗ); возможности (список);',
+    'требования (версия Python, зависимости); установка и запуск с командами; примеры использования с реальными',
+    'примерами входа и выхода, взятыми из ТЗ и кода; структура файлов проекта; типовые проблемы и решения.',
+    '',
+    'Правила: основывайся ТОЛЬКО на ТЗ и коде из сообщения, не выдумывай функции, которых нет в коде. Пиши на русском.'
+  ].join('\n')
+};
+
+/* ---------- мини-Markdown ---------- */
+function escHtml(s){
+  return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+function inlineFmt(line){
+  return line
+    .replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>')
+    .replace(/`([^`\n]+)`/g, '<code>$1</code>');
+}
+function renderText(src){
+  const lines = String(src).split('\n');
+  let html = '', inList = false, para = [];
+  const flushP = () => { if(para.length){ html += '<p>' + para.join('<br>') + '</p>'; para = []; } };
+  const closeL = () => { if(inList){ html += '</ul>'; inList = false; } };
+  for(const raw of lines){
+    const line = escHtml(raw);
+    let m;
+    if((m = line.match(/^\s*#{1,6}\s+(.*)$/))){
+      flushP(); closeL();
+      const tag = /^\s*#{1,2}\s/.test(raw) ? 'h3' : 'h4';
+      html += '<' + tag + '>' + inlineFmt(m[1]) + '</' + tag + '>';
+    } else if(/^\s*([-*•]|\d+[.)])\s+/.test(line)){
+      flushP();
+      if(!inList){ html += '<ul>'; inList = true; }
+      html += '<li>' + inlineFmt(line.replace(/^\s*([-*•]|\d+[.)])\s+/, '')) + '</li>';
+    } else if(line.trim() === ''){
+      flushP(); closeL();
+    } else {
+      closeL();
+      para.push(inlineFmt(line));
+    }
+  }
+  flushP(); closeL();
+  return html;
+}
+
+/* ---------- разбор кода из ответа Кодера ---------- */
+function extractFenced(text){
+  const out = [];
+  const parts = String(text).split('```');
+  for(let i = 1; i < parts.length; i += 2){
+    const b = parts[i];
+    const nl = b.indexOf('\n');
+    if(nl < 0) continue;
+    const code = b.slice(nl + 1).replace(/\s+$/, '');
+    if(code.trim()) out.push(code);
+  }
+  return out;
+}
+function parseFiles(text){
+  const files = [];
+  const re = /```[^\n]*\n([\s\S]*?)```/g;
+  let m;
+  while((m = re.exec(text))){
+    const code = m[1].replace(/\s+$/, '');
+    if(!code.trim()) continue;
+    const pre = text.slice(Math.max(0, m.index - 300), m.index);
+    const reName = /ФАЙЛ:\s*([A-Za-z0-9_\-\.\/]+)/g;
+    let nm, last = null;
+    while((nm = reName.exec(pre))) last = nm;
+    const name = last ? last[1] : ('snippet_' + (files.length + 1) + '.py');
+    const ex = files.find(f => f.name === name);
+    if(ex) ex.code = code; else files.push({name, code});
+  }
+  if(!files.length){
+    const fenced = extractFenced(text);
+    fenced.forEach((code, i) => files.push({name: 'snippet_' + (i + 1) + '.py', code}));
+  }
+  return files;
+}
+function filesToPrompt(files){
+  return files.map(f => '### ФАЙЛ: ' + f.name + '\n```python\n' + f.code + '\n```').join('\n\n');
+}
+
+/* ---------- вердикты ---------- */
+function parseVerdict(text){
+  const s = String(text || '').toUpperCase();
+  if(/ВЕРДИКТ:\s*ТРЕБУЕТ\s*ПРАВОК/.test(s)) return 'changes';
+  if(/ВЕРДИКТ:\s*ОДОБРЕНО/.test(s)) return 'approve';
+  if(/ПРОБЛЕМ НЕ НАЙДЕНО/i.test(String(text || ''))) return 'approve';
+  return null;
+}
+function parseReadiness(text){
+  const s = String(text || '').toUpperCase();
+  if(/НУЖНЫ\s+ДОРАБОТКИ/.test(s)) return 'work';
+  if(/ПРОЕКТ\s+ГОТОВ/.test(s)) return 'ready';
+  return null;
+}
+
+/* ---------- ZIP-писатель (метод store, без зависимостей) ---------- */
+let _crcTable = null;
+function crc32(buf){
+  if(!_crcTable){
+    _crcTable = new Int32Array(256);
+    for(let n = 0; n < 256; n++){
+      let c = n;
+      for(let k = 0; k < 8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1);
+      _crcTable[n] = c;
+    }
+  }
+  let c = 0xFFFFFFFF;
+  for(let i = 0; i < buf.length; i++) c = _crcTable[(c ^ buf[i]) & 0xFF] ^ (c >>> 8);
+  return (c ^ 0xFFFFFFFF) >>> 0;
+}
+function makeZip(fileObjs){
+  const enc = new TextEncoder();
+  const u16 = v => [v & 255, (v >> 8) & 255];
+  const u32 = v => [v & 255, (v >> 8) & 255, (v >> 16) & 255, (v >>> 24) & 255];
+  const d = new Date();
+  const dosTime = ((d.getHours() << 11) | (d.getMinutes() << 5) | Math.floor(d.getSeconds() / 2)) & 0xFFFF;
+  const dosDate = (((d.getFullYear() - 1980) << 9) | ((d.getMonth() + 1) << 5) | d.getDate()) & 0xFFFF;
+  const chunks = [], central = [];
+  let offset = 0;
+  for(const f of fileObjs){
+    const nameB = enc.encode(f.name);
+    const data = enc.encode(f.text !== undefined ? f.text : f.code);
+    const crc = crc32(data);
+    const local = [
+      ...u32(0x04034b50), ...u16(20), ...u16(0x0800), ...u16(0),
+      ...u16(dosTime), ...u16(dosDate),
+      ...u32(crc), ...u32(data.length), ...u32(data.length),
+      ...u16(nameB.length), ...u16(0)
+    ];
+    chunks.push(new Uint8Array(local), nameB, data);
+    const cd = [
+      ...u32(0x02014b50), ...u16(20), ...u16(20), ...u16(0x0800), ...u16(0),
+      ...u16(dosTime), ...u16(dosDate),
+      ...u32(crc), ...u32(data.length), ...u32(data.length),
+      ...u16(nameB.length), ...u16(0), ...u16(0), ...u16(0), ...u16(0),
+      ...u32(0), ...u32(offset)
+    ];
+    central.push({hdr: new Uint8Array(cd), nameB});
+    offset += local.length + nameB.length + data.length;
+  }
+  let cdSize = 0;
+  const cdChunks = [];
+  for(const c of central){ cdChunks.push(c.hdr, c.nameB); cdSize += c.hdr.length + c.nameB.length; }
+  const eocd = new Uint8Array([
+    ...u32(0x06054b50), ...u16(0), ...u16(0),
+    ...u16(fileObjs.length), ...u16(fileObjs.length),
+    ...u32(cdSize), ...u32(offset), ...u16(0)
+  ]);
+  return new Blob([...chunks, ...cdChunks, eocd], {type: 'application/zip'});
+}
+/*CORE-END*/
+</script>
+<script>
+'use strict';
+
+const $ = (s, r) => (r || document).querySelector(s);
+const LS_KEY = 'ai_team_settings_v1';
+
+const state = {
+  running:false, stopped:false, abortCtrl:null,
+  files:[], activeFile:0, transcript:[], verdicts:[], roundsUsed:0
+};
+
+/* ---------- настройки ---------- */
+function defaults(){
+  const o = {roles:{}, options:{rounds:2, maxTokens:8192, askUser:false, qaEnabled:true, docsEnabled:true}};
+  for(const k in ROLE_META) o.roles[k] = {provider:ROLE_META[k].defProvider, model:ROLE_META[k].defModel, key:'', baseUrl:''};
+  return o;
+}
+let settings = (function(){
+  try{
+    const raw = localStorage.getItem(LS_KEY);
+    if(!raw) return defaults();
+    const s = JSON.parse(raw), d = defaults();
+    for(const k in d.roles) s.roles[k] = Object.assign({}, d.roles[k], (s.roles && s.roles[k]) || {});
+    s.options = Object.assign({}, d.options, s.options || {});
+    return s;
+  }catch(e){ return defaults(); }
+})();
+function saveSettings(){
+  try{ localStorage.setItem(LS_KEY, JSON.stringify(settings)); }catch(e){}
+}
+
+/* ---------- карточки ролей ---------- */
+function buildRoleCards(){
+  const wrap = $('#roleCards');
+  wrap.innerHTML = '';
+  for(const key of Object.keys(ROLE_META)){
+    const meta = ROLE_META[key], r = settings.roles[key];
+    const card = document.createElement('div');
+    card.className = 'card role';
+    card.style.setProperty('--rc', meta.color);
+    const opts = Object.entries(PROVIDERS)
+      .map(([id, p]) => '<option value="' + id + '"' + (r.provider === id ? ' selected' : '') + '>' + p.name + '</option>').join('');
+    const prov = PROVIDERS[r.provider] || PROVIDERS.custom;
+    card.innerHTML =
+      '<div class="head"><span class="ava">' + meta.icon + '</span><b>' + meta.title + '</b><span class="roundlbl">роль ' + meta.num + ' из ' + Object.keys(ROLE_META).length + '</span></div>'
+      + '<p class="desc">' + meta.desc + '</p>'
+      + '<div class="rec">' + meta.rec + '</div>'
+      + '<div class="field"><label>Провайдер</label><select data-role="' + key + '" data-f="provider">' + opts + '</select></div>'
+      + '<div class="field"><label>Модель</label><input type="text" data-role="' + key + '" data-f="model" list="dl_' + key + '" spellcheck="false">'
+      +   '<datalist id="dl_' + key + '">' + prov.models.map(m => '<option value="' + m + '">').join('') + '</datalist></div>'
+      + '<div class="field keyfield" data-keyfield="' + key + '"><label>API-ключ</label><div class="keyrow">'
+      +   '<input type="password" data-role="' + key + '" data-f="key" autocomplete="off" spellcheck="false" placeholder="вставьте ключ провайдера">'
+      +   '<button type="button" class="btn ghost sm" data-eye="' + key + '" title="Показать/скрыть">👁</button>'
+      +   '<a class="keylink" target="_blank" rel="noopener" href="' + (prov.keyUrl || '#') + '">ключ бесплатно ↗</a>'
+      + '</div></div>'
+      + '<div class="field hidden" data-base="' + key + '"><label>Базовый URL (OpenAI-совместимый)</label>'
+      +   '<input type="url" data-role="' + key + '" data-f="baseUrl" spellcheck="false" placeholder="http://localhost:8000/v1"></div>';
+    wrap.appendChild(card);
+    card.querySelector('[data-f="model"]').value = r.model;
+    card.querySelector('[data-f="key"]').value = r.key;
+    card.querySelector('[data-f="baseUrl"]').value = r.baseUrl || '';
+    if(r.provider === 'custom'){
+      card.querySelector('.keyfield').classList.add('hidden');
+      card.querySelector('[data-base]').classList.remove('hidden');
+    }
+  }
+  wrap.addEventListener('change', onRoleField);
+  wrap.addEventListener('input', onRoleField);
+  wrap.addEventListener('click', e => {
+    const b = e.target.closest('[data-eye]');
+    if(!b) return;
+    const inp = wrap.querySelector('[data-role="' + b.dataset.eye + '"][data-f="key"]');
+    inp.type = (inp.type === 'password') ? 'text' : 'password';
+  });
+}
+function onRoleField(e){
+  const el = e.target;
+  const role = el.dataset && el.dataset.role, f = el.dataset && el.dataset.f;
+  if(!role || !f) return;
+  settings.roles[role][f] = el.value;
+  if(f === 'provider'){
+    const p = PROVIDERS[el.value] || PROVIDERS.custom;
+    const card = el.closest('.card');
+    const mInp = card.querySelector('[data-f="model"]');
+    mInp.value = p.models[0] || '';
+    settings.roles[role].model = mInp.value;
+    $('#dl_' + role).innerHTML = p.models.map(m => '<option value="' + m + '">').join('');
+    card.querySelector('.keylink').href = p.keyUrl || '#';
+    card.querySelector('.keyfield').classList.toggle('hidden', el.value === 'custom');
+    card.querySelector('[data-base]').classList.toggle('hidden', el.value !== 'custom');
+  }
+  saveSettings();
+}
+
+/* ---------- опции ---------- */
+function bindOptions(){
+  const r = $('#optRounds'), t = $('#optTokens'), a = $('#optAsk'), q = $('#optQA'), d = $('#optDocs');
+  r.value = String(settings.options.rounds);
+  t.value = String(settings.options.maxTokens);
+  a.checked = !!settings.options.askUser;
+  q.checked = !!settings.options.qaEnabled;
+  d.checked = !!settings.options.docsEnabled;
+  r.addEventListener('change', () => { settings.options.rounds = Math.max(1, Math.min(4, parseInt(r.value, 10) || 2)); saveSettings(); });
+  t.addEventListener('change', () => { settings.options.maxTokens = Math.max(512, Math.min(32768, parseInt(t.value, 10) || 8192)); saveSettings(); });
+  a.addEventListener('change', () => { settings.options.askUser = a.checked; saveSettings(); });
+  q.addEventListener('change', () => { settings.options.qaEnabled = q.checked; saveSettings(); });
+  d.addEventListener('change', () => { settings.options.docsEnabled = d.checked; saveSettings(); });
+  $('#btnReset').addEventListener('click', () => {
+    if(!confirm('Сбросить все настройки, модели и ключи?')) return;
+    localStorage.removeItem(LS_KEY);
+    settings = defaults();
+    buildRoleCards(); bindOptionsFill();
+    addSys('Настройки сброшены к рекомендованным.', 'sysinfo');
+  });
+}
+function bindOptionsFill(){
+  $('#optRounds').value = String(settings.options.rounds);
+  $('#optTokens').value = String(settings.options.maxTokens);
+  $('#optAsk').checked = !!settings.options.askUser;
+  $('#optQA').checked = !!settings.options.qaEnabled;
+  $('#optDocs').checked = !!settings.options.docsEnabled;
+}
+
+/* ---------- шаги (progress chips) ---------- */
+const STEPS = [
+  ['ask', '❓ Вопросы'], ['tz', '🏛️ ТЗ'], ['code', '💻 Код'], ['review', '🔎 Проверка'],
+  ['fix', '💻 Правки'], ['final', '🏛️ Приёмка'], ['qa', '🧪 Тесты'], ['docs', '📚 README'],
+  ['done', '📦 Готово']
+];
+function buildSteps(){
+  $('#steps').innerHTML = STEPS.map(s => '<span class="chip" data-step="' + s[0] + '">' + s[1] + '</span>').join('');
+}
+function setStep(id, label){
+  const chips = document.querySelectorAll('#steps [data-step]');
+  let seen = false;
+  chips.forEach(c => {
+    const isCur = c.dataset.step === id;
+    if(isCur) seen = true;
+    c.classList.toggle('active', isCur);
+    c.classList.toggle('done', !isCur && seen);
+  });
+  if(label){
+    const cur = document.querySelector('#steps [data-step="' + id + '"]');
+    if(cur) cur.textContent = label;
+  }
+}
+function markAllDone(){
+  document.querySelectorAll('#steps [data-step]').forEach(c => { c.classList.remove('active'); c.classList.add('done'); });
+}
+
+/* ---------- статус ---------- */
+function setStatus(text){
+  $('#statusChip').textContent = text;
+}
+
+/* ---------- чат ---------- */
+let _scrollPending = false;
+function autoscroll(){
+  if(_scrollPending) return;
+  _scrollPending = true;
+  requestAnimationFrame(() => {
+    _scrollPending = false;
+    const w = $('#chatWrap');
+    const nearBottom = w.scrollHeight - w.scrollTop - w.clientHeight < 160;
+    if(nearBottom) w.scrollTop = w.scrollHeight;
+  });
+}
+function clearChat(){
+  $('#chat').innerHTML = '';
+}
+function addSys(text, kind){
+  const el = document.createElement('div');
+  el.className = 'msg ' + (kind || 'sysinfo');
+  el.innerHTML = '<div class="body">' + renderText(text) + '</div>';
+  $('#chat').appendChild(el);
+  autoscroll();
+  return el;
+}
+function addUserBubble(text){
+  const el = document.createElement('div');
+  el.className = 'msg user';
+  el.innerHTML = '<div class="mh"><span class="ava">🧑‍💻</span><b>Вы (идея задачи)</b><span class="time">' +
+    new Date().toLocaleTimeString('ru-RU', {hour:'2-digit', minute:'2-digit'}) + '</span></div>'
+    + '<div class="body">' + renderText(text) + '</div>';
+  $('#chat').appendChild(el);
+  autoscroll();
+  return el;
+}
+function collapseIfLong(el, bodyEl, text){
+  if(text.length < 2600) return;
+  bodyEl.classList.add('collapsed');
+  const tgl = document.createElement('button');
+  tgl.type = 'button';
+  tgl.className = 'btn ghost sm expand';
+  tgl.textContent = 'Показать полностью';
+  tgl.onclick = () => {
+    const collapsed = bodyEl.classList.toggle('collapsed');
+    tgl.textContent = collapsed ? 'Показать полностью' : 'Свернуть';
+  };
+  el.appendChild(tgl);
+}
+function addAgentBubble(roleKey, model, roundLabel){
+  const meta = ROLE_META[roleKey];
+  const el = document.createElement('div');
+  el.className = 'msg agent ' + roleKey;
+  el.innerHTML =
+    '<div class="mh"><span class="ava">' + meta.icon + '</span><b>' + meta.title + '</b>'
+    + '<span class="badge">' + escHtml(model) + '</span>'
+    + (roundLabel ? '<span class="roundlbl">' + escHtml(roundLabel) + '</span>' : '')
+    + '<span class="time"></span></div>'
+    + '<div class="body"><span class="cursor"></span></div>';
+  $('#chat').appendChild(el);
+  autoscroll();
+  const bodyEl = el.querySelector('.body');
+  const timeEl = el.querySelector('.time');
+  let text = '', reasoning = '';
+  return {
+    delta(d){
+      text += d;
+      bodyEl.innerHTML = renderText(text) + '<span class="cursor"></span>';
+      autoscroll();
+    },
+    reasoningDelta(d){ reasoning += d; },
+    done(){
+      bodyEl.innerHTML = renderText(text);
+      if(reasoning.trim()){
+        const det = document.createElement('details');
+        det.className = 'reason';
+        det.innerHTML = '<summary>🧠 Размышления модели (скрытый ход мысли)</summary><pre>' + escHtml(reasoning.trim()) + '</pre>';
+        el.appendChild(det);
+      }
+      collapseIfLong(el, bodyEl, text);
+      timeEl.textContent = new Date().toLocaleTimeString('ru-RU', {hour:'2-digit', minute:'2-digit'});
+      autoscroll();
+    },
+    get text(){ return text; }
+  };
+}
+function modelName(roleKey){
+  const r = settings.roles[roleKey];
+  const p = PROVIDERS[r.provider];
+  return r.model + (p && p.name ? ' · ' + p.name : '');
+}
+
+/* ---------- вызов модели (SSE-стрим, OpenAI-совместимый) ---------- */
+function friendlyError(status, body){
+  let hint = '';
+  const b = String(body || '');
+  if(status === 401 || status === 403) hint = 'Неверный или отсутствующий API-ключ. Проверьте ключ в настройках роли.';
+  else if(status === 404) hint = 'Модель не найдена — имена моделей меняются, сверьтесь с кабинетом провайдера и впишите точное имя.';
+  else if(status === 429) hint = 'Лимит бесплатного тарифа исчерпан — подождите или смените провайдера/модель.';
+  else if(status >= 500) hint = 'Ошибка на стороне провайдера — попробуйте позже или смените модель.';
+  else if(/network|Failed to fetch|CORS/i.test(b)) hint = 'Провайдер запрещает запросы из браузера (CORS). Используйте Groq, Google AI Studio или OpenRouter.';
+  let detail = b.replace(/\s+/g, ' ').slice(0, 300);
+  return hint + (detail ? ' Ответ провайдера: ' + detail : '');
+}
+async function callRole(roleKey, messages, onDelta, onReasoning){
+  const r = settings.roles[roleKey];
+  const prov = PROVIDERS[r.provider] || {base:''};
+  const base = (r.provider === 'custom' ? (r.baseUrl || '') : prov.base).replace(/\/+$/, '');
+  if(!base) throw new Error('Не указан базовый URL для своей модели (роль: ' + ROLE_META[roleKey].title + ').');
+  const url = base + '/chat/completions';
+  const headers = {'Content-Type': 'application/json'};
+  if(r.key) headers['Authorization'] = 'Bearer ' + r.key;
+  const body = {model: r.model, messages, temperature: 0.3, stream: true};
+  if(settings.options.maxTokens) body.max_tokens = settings.options.maxTokens;
+
+  const doFetch = async () => {
+    state.abortCtrl = new AbortController();
+    return fetch(url, {method:'POST', headers, body: JSON.stringify(body), signal: state.abortCtrl.signal});
+  };
+  let res = await doFetch();
+  if(!res.ok){
+    const errText = await res.text().catch(() => '');
+    if(res.status === 400 && /max_tokens/i.test(errText)){
+      delete body.max_tokens;
+      res = await doFetch();
+      if(!res.ok) throw new Error(friendlyError(res.status, await res.text().catch(() => '')));
+    } else {
+      throw new Error(friendlyError(res.status, errText));
+    }
+  }
+  const ct = (res.headers.get('content-type') || '');
+  let full = '', reasoning = '';
+  if(ct.includes('application/json')){
+    const j = await res.json();
+    full = (j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content) || '';
+    if(onDelta && full) onDelta(full);
+  } else {
+    const reader = res.body.getReader();
+    const dec = new TextDecoder();
+    let buf = '';
+    while(true){
+      const {done, value} = await reader.read();
+      if(done) break;
+      buf += dec.decode(value, {stream:true});
+      let idx;
+      while((idx = buf.indexOf('\n')) >= 0){
+        const line = buf.slice(0, idx).trim();
+        buf = buf.slice(idx + 1);
+        if(!line.startsWith('data:')) continue;
+        const data = line.slice(5).trim();
+        if(data === '[DONE]') continue;
+        try{
+          const j = JSON.parse(data);
+          const ch = (j.choices && j.choices[0]) || {};
+          const d = (ch.delta && ch.delta.content) || '';
+          const rd = (ch.delta && ch.delta.reasoning_content) || (ch.delta && ch.delta.reasoning) || '';
+          if(d){ full += d; if(onDelta) onDelta(d); }
+          if(rd){ reasoning += rd; if(onReasoning) onReasoning(rd); }
+        }catch(e){ /* пропускаем неполные куски */ }
+      }
+    }
+  }
+  if(!full.trim() && !reasoning.trim()) throw new Error('Провайдер вернул пустой ответ — попробуйте другую модель или увеличьте лимит токенов.');
+  return {content: full, reasoning};
+}
+
+/* ---------- панель файлов ---------- */
+function showCodeCard(){ $('#codeCard').classList.remove('hidden'); }
+function renderCodePanel(){
+  const tabs = $('#fileTabs');
+  tabs.innerHTML = state.files.map((f, i) =>
+    '<button type="button" class="tab' + (i === state.activeFile ? ' active' : '') + '" data-i="' + i + '">' + escHtml(f.name) + '</button>'
+  ).join('');
+  tabs.querySelectorAll('.tab').forEach(t => t.addEventListener('click', () => {
+    state.activeFile = parseInt(t.dataset.i, 10);
+    renderCodePanel();
+  }));
+  const f = state.files[state.activeFile] || state.files[0];
+  $('#fileView').textContent = f ? f.code : '';
+}
+function applyFiles(text, label){
+  const files = parseFiles(text);
+  if(!files.length) return false;
+  for(const f of files){
+    const ex = state.files.find(x => x.name === f.name);
+    if(ex) ex.code = f.code; else state.files.push(f);
+  }
+  if(state.activeFile >= state.files.length) state.activeFile = 0;
+  renderCodePanel();
+  showCodeCard();
+  const cc = $('#codeCard');
+  cc.classList.remove('flash'); void cc.offsetWidth; cc.classList.add('flash');
+  cc.scrollIntoView({behavior:'smooth', block:'nearest'});
+  addSys('**Панель кода обновлена** (' + (label || 'файлы проекта') + '): ' + files.map(f => '`' + f.name + '`').join(', '), 'sysinfo');
+  return true;
+}
+function downloadBlob(name, blob){
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 800);
+}
+
+/* ---------- протокол переписки ---------- */
+function buildProtocol(){
+  const lines = [];
+  lines.push('# Протокол работы ИИ-команды');
+  lines.push('');
+  lines.push('**Дата:** ' + new Date().toLocaleString('ru-RU'));
+  lines.push('');
+  lines.push('## Состав команды');
+  for(const k of Object.keys(ROLE_META)) lines.push('- ' + ROLE_META[k].icon + ' ' + ROLE_META[k].title + ' — `' + modelName(k) + '`');
+  lines.push('');
+  lines.push('## Переписка');
+  for(const t of state.transcript){
+    lines.push('');
+    lines.push('### ' + (t.icon || '') + ' ' + t.title + (t.round ? ' (' + t.round + ')' : ''));
+    lines.push('');
+    lines.push(t.text);
+  }
+  if(state.files.length){
+    lines.push('');
+    lines.push('## Итоговые файлы проекта');
+    for(const f of state.files) lines.push('', '### ФАЙЛ: ' + f.name, '', '```python', f.code, '```');
+  }
+  return lines.join('\n');
+}
+
+/* ---------- уточняющие вопросы пользователю ---------- */
+function askUser(){
+  return new Promise(resolve => {
+    const box = document.createElement('div');
+    box.className = 'askbox';
+    box.innerHTML =
+      '<div class="mh" style="display:flex;gap:8px;align-items:center;margin-bottom:6px"><span>🧑‍💻</span><b>Ваш ответ Архитектору</b></div>'
+      + '<textarea id="userAnswer" placeholder="Ответьте на вопросы (или напишите «на ваше усмотрение»)..."></textarea>'
+      + '<div class="row"><button type="button" class="btn sm" id="ansOk">Продолжить</button>'
+      + '<button type="button" class="btn secondary sm" id="ansSkip">Пропустить</button></div>';
+    $('#chat').appendChild(box);
+    autoscroll();
+    const done = val => { box.remove(); resolve(val); };
+    $('#ansOk', box).addEventListener('click', () => done($('#userAnswer', box).value.trim()));
+    $('#ansSkip', box).addEventListener('click', () => done(''));
+  });
+}
+
+/* ---------- пайплайн ---------- */
+function setRunning(v){
+  state.running = v;
+  state.stopped = !v ? false : state.stopped;
+  $('#btnStart').disabled = v;
+  $('#btnStop').disabled = !v;
+  $('#statusChip').classList.toggle('busy', v);
+  ['#optRounds', '#optTokens', '#optAsk', '#optQA', '#optDocs', '#btnReset'].forEach(s => { $(s).disabled = v; });
+  document.querySelectorAll('#roleCards input, #roleCards select, #roleCards button').forEach(el => { el.disabled = v; });
+}
+
+async function runPipeline(idea){
+  clearChat();
+  state.transcript = [];
+  state.verdicts = [];
+  state.files = [];
+  state.activeFile = 0;
+  state.stopped = false;
+  setRunning(true);
+  setStatus('Работает…');
+  buildSteps();
+  addUserBubble(idea);
+  state.transcript.push({icon:'🧑‍💻', title:'Вы (идея задачи)', text:idea});
+
+  let tz = '', lastCritique = '', approved = false, ready = null;
+  try{
+    /* 0. (опционально) вопросы пользователю */
+    if(settings.options.askUser){
+      setStep('ask');
+      setStatus('Архитектор уточняет детали…');
+      const b = addAgentBubble('architect', modelName('architect'), 'Уточняющие вопросы к вам');
+      const res = await callRole('architect',
+        [{role:'system', content:PROMPTS.architectAsk}, {role:'user', content:'Идея пользователя:\n\n' + idea + '\n\nЗадай мне уточняющие вопросы по своей инструкции.'}],
+        d => b.delta(d), d => b.reasoningDelta(d));
+      b.done();
+      state.transcript.push({icon:'🏛️', title:'Архитектор — уточняющие вопросы', text:res.content});
+      const ans = await askUser();
+      if(ans) state.transcript.push({icon:'🧑‍💻', title:'Вы — ответы на вопросы', text:ans});
+      var userAnswers = ans;
+    }
+
+    /* 1. Архитектор: ТЗ */
+    setStep('tz');
+    setStatus('Архитектор составляет ТЗ…');
+    const planMsg = 'Идея пользователя:\n\n' + idea
+      + (typeof userAnswers !== 'undefined' && userAnswers ? '\n\nОтветы пользователя на уточняющие вопросы:\n' + userAnswers : '')
+      + '\n\nСоставь ТЗ по своей инструкции.';
+    const ab = addAgentBubble('architect', modelName('architect'), 'Техническое задание');
+    const ares = await callRole('architect',
+      [{role:'system', content:PROMPTS.architectPlan}, {role:'user', content:planMsg}],
+      d => ab.delta(d), d => ab.reasoningDelta(d));
+    ab.done();
+    tz = ares.content;
+    state.transcript.push({icon:'🏛️', title:'Архитектор — ТЗ', text:tz});
+
+    /* 2. Кодер: первая версия */
+    setStep('code');
+    setStatus('Кодер пишет код…');
+    const cb = addAgentBubble('coder', modelName('coder'), 'Первая версия кода');
+    const cres = await callRole('coder',
+      [{role:'system', content:PROMPTS.coder}, {role:'user', content:'ТЗ Архитектора:\n\n' + tz + '\n\nНапиши код по своей инструкции.'}],
+      d => cb.delta(d), d => cb.reasoningDelta(d));
+    cb.done();
+    applyFiles(cres.content, 'первая версия');
+    state.transcript.push({icon:'💻', title:'Кодер — первая версия кода', text:cres.content});
+
+    /* 3. цикл Критик → Кодер */
+    const maxR = Math.max(1, Math.min(4, settings.options.rounds || 2));
+    for(let round = 1; round <= maxR; round++){
+      state.roundsUsed = round;
+      setStep('review', '🔎 Проверка ' + round + '/' + maxR);
+      setStatus('Критик проверяет код (раунд ' + round + '/' + maxR + ')…');
+      const kb = addAgentBubble('critic', modelName('critic'), 'Проверка · раунд ' + round + '/' + maxR);
+      const kres = await callRole('critic',
+        [{role:'system', content:PROMPTS.critic},
+         {role:'user', content:'Идея:\n\n' + idea + '\n\nТЗ Архитектора:\n\n' + tz + '\n\nКод Кодера:\n\n' + filesToPrompt(state.files) + '\n\nПроверь код по своей инструкции.'}],
+        d => kb.delta(d), d => kb.reasoningDelta(d));
+      kb.done();
+      lastCritique = kres.content;
+      const verdict = parseVerdict(lastCritique) || 'changes';
+      state.verdicts.push({round, verdict});
+      state.transcript.push({icon:'🔎', title:'Критик — проверка', round:'раунд ' + round, text:lastCritique});
+
+      if(verdict === 'approve'){
+        approved = true;
+        addSys('🔎 **Критик одобрил код** в раунде ' + round + '.', 'syssuccess');
+        break;
+      }
+      if(round === maxR) break;
+
+      setStep('fix', '💻 Правки ' + round + '/' + maxR);
+      setStatus('Кодер исправляет замечания (раунд ' + round + ')…');
+      const fb = addAgentBubble('coder', modelName('coder'), 'Правки по замечаниям · раунд ' + round);
+      const fres = await callRole('coder',
+        [{role:'system', content:PROMPTS.coder},
+         {role:'user', content:'ТЗ Архитектора:\n\n' + tz + '\n\nТвой предыдущий код:\n\n' + filesToPrompt(state.files)
+           + '\n\nЗамечания и каверзные вопросы Критика (раунд ' + round + '):\n\n' + lastCritique
+           + '\n\nИсправь все проблемы по своей инструкции: верни ПОЛНЫЕ версии всех файлов и коротко ответь на вопросы Критика.'}],
+        d => fb.delta(d), d => fb.reasoningDelta(d));
+      fb.done();
+      applyFiles(fres.content, 'правки раунда ' + round);
+      state.transcript.push({icon:'💻', title:'Кодер — правки', round:'раунд ' + round, text:fres.content});
+    }
+
+    /* 4. Архитектор: финальная приёмка */
+    setStep('final');
+    setStatus('Архитектор принимает проект…');
+    const fin = addAgentBubble('architect', modelName('architect'), 'Финальная приёмка');
+    const fresp = await callRole('architect',
+      [{role:'system', content:PROMPTS.architectFinal},
+       {role:'user', content:'Идея:\n\n' + idea + '\n\nТЗ:\n\n' + tz + '\n\nИтоговый код:\n\n' + filesToPrompt(state.files)
+         + '\n\nПоследний вердикт Критика:\n\n' + (lastCritique || '—')
+         + '\n\nПроверь готовность по своей инструкции.'}],
+      d => fin.delta(d), d => fin.reasoningDelta(d));
+    fin.done();
+    state.transcript.push({icon:'🏛️', title:'Архитектор — финальная приёмка', text:fresp.content});
+    ready = parseReadiness(fresp.content) === 'ready';
+
+    /* 5. если нужны доработки — один дополнительный цикл */
+    if(!ready){
+      addSys('🏛️ **Архитектор нашёл пробелы** — запускаю один дополнительный раунд правок.', 'syswarn');
+      setStep('fix', '💻 Доп. правки');
+      const fb2 = addAgentBubble('coder', modelName('coder'), 'Дополнительные правки по приёмке');
+      const fr2 = await callRole('coder',
+        [{role:'system', content:PROMPTS.coder},
+         {role:'user', content:'ТЗ Архитектора:\n\n' + tz + '\n\nТвой код:\n\n' + filesToPrompt(state.files)
+           + '\n\nЗаключение Архитектора по приёмке:\n\n' + fresp.content
+           + '\n\nИсправь все перечисленные пробелы по своей инструкции: верни ПОЛНЫЕ версии всех файлов.'}],
+        d => fb2.delta(d), d => fb2.reasoningDelta(d));
+      fb2.done();
+      applyFiles(fr2.content, 'доп. правки');
+      state.transcript.push({icon:'💻', title:'Кодер — доп. правки', text:fr2.content});
+
+      const fin2 = addAgentBubble('architect', modelName('architect'), 'Повторная приёмка');
+      const fs2 = await callRole('architect',
+        [{role:'system', content:PROMPTS.architectFinal},
+         {role:'user', content:'Идея:\n\n' + idea + '\n\nТЗ:\n\n' + tz + '\n\nИтоговый код:\n\n' + filesToPrompt(state.files)
+           + '\n\nПроверь готовность по своей инструкции.'}],
+        d => fin2.delta(d), d => fin2.reasoningDelta(d));
+      fin2.done();
+      state.transcript.push({icon:'🏛️', title:'Архитектор — повторная приёмка', text:fs2.content});
+      ready = parseReadiness(fs2.content) === 'ready';
+    }
+
+    /* 6. QA-инженер: автотесты */
+    if(settings.options.qaEnabled){
+      setStep('qa');
+      setStatus('QA-инженер пишет автотесты…');
+      const qb = addAgentBubble('qa', modelName('qa'), 'Автотесты pytest');
+      const qres = await callRole('qa',
+        [{role:'system', content:PROMPTS.qa},
+         {role:'user', content:'Идея:\n\n' + idea + '\n\nТЗ:\n\n' + tz + '\n\nКод проекта:\n\n' + filesToPrompt(state.files) + '\n\nНапиши тесты по своей инструкции.'}],
+        d => qb.delta(d), d => qb.reasoningDelta(d));
+      qb.done();
+      applyFiles(qres.content, 'автотесты');
+      state.transcript.push({icon:'🧪', title:'QA-инженер — автотесты', text:qres.content});
+    }
+
+    /* 7. Документатор: README проекта */
+    if(settings.options.docsEnabled){
+      setStep('docs');
+      setStatus('Документатор создаёт README…');
+      const db = addAgentBubble('docs', modelName('docs'), 'README проекта');
+      const dres = await callRole('docs',
+        [{role:'system', content:PROMPTS.docs},
+         {role:'user', content:'Идея:\n\n' + idea + '\n\nТЗ:\n\n' + tz + '\n\nФайлы проекта:\n\n' + filesToPrompt(state.files) + '\n\nСоздай README по своей инструкции.'}],
+        d => db.delta(d), d => db.reasoningDelta(d));
+      db.done();
+      applyFiles(dres.content, 'README проекта');
+      state.transcript.push({icon:'📚', title:'Документатор — README', text:dres.content});
+    }
+
+    markAllDone();
+    setStep('done');
+    setStatus(ready ? '✅ Проект готов' : 'Цикл завершён');
+    const verdictLine = approved ? 'Критик одобрил код.' : 'Раундов проверки: ' + state.roundsUsed + '.';
+    const extras = [];
+    if(settings.options.qaEnabled) extras.push('pytest-тесты QA-инженера');
+    if(settings.options.docsEnabled) extras.push('README Документатора');
+    const extrasLine = extras.length ? ' В проект также вошли: ' + extras.join(' и ') + '.' : '';
+    addSys(ready
+      ? '✅ **Проект завершён!** ' + verdictLine + extrasLine + ' Файлы — в панели «Файлы проекта»: копируйте по одному или скачивайте ZIP.'
+      : '⏸️ **Команда закончила работу.** ' + verdictLine + extrasLine + ' Архитектор отметил остаточные доработки в финальном заключении — учтите их при использовании кода.',
+      ready ? 'syssuccess' : 'syswarn');
+  }catch(e){
+    if(state.stopped || (e && e.name === 'AbortError')){
+      addSys('⏹️ **Работа остановлена пользователем.** Уже созданные файлы остаются в панели «Файлы проекта».', 'syswarn');
+      setStatus('Остановлено');
+    } else {
+      const msg = (e && e.message) ? e.message : String(e);
+      addSys('❌ **Ошибка:** ' + msg, 'syserror');
+      setStatus('Ошибка');
+    }
+  }finally{
+    setRunning(false);
+    state.abortCtrl = null;
+  }
+}
+
+/* ---------- запуск и кнопки ---------- */
+function startRun(){
+  if(state.running) return;
+  const idea = $('#idea').value.trim();
+  if(!idea){
+    addSys('✍️ Опишите идею задачи в поле сверху — и команда начнёт работу.', 'syswarn');
+    $('#idea').focus();
+    return;
+  }
+  const problems = [];
+  for(const k of Object.keys(ROLE_META)){
+    if(k === 'qa' && !settings.options.qaEnabled) continue;
+    if(k === 'docs' && !settings.options.docsEnabled) continue;
+    const r = settings.roles[k];
+    if(!r.model || !r.model.trim()) problems.push(ROLE_META[k].title + ': не указана модель');
+    if(r.provider === 'custom' && !(r.baseUrl || '').trim()) problems.push(ROLE_META[k].title + ': не указан базовый URL своего провайдера');
+    if(r.provider !== 'custom' && !(r.key || '').trim()) problems.push(ROLE_META[k].title + ': не указан API-ключ');
+  }
+  if(problems.length){
+    addSys('⚠️ **Проверьте настройки команды:**\n' + problems.map(p => '- ' + p).join('\n'), 'syswarn');
+    return;
+  }
+  runPipeline(idea);
+}
+
+function init(){
+  buildRoleCards();
+  bindOptions();
+  buildSteps();
+  $('#btnStart').addEventListener('click', startRun);
+  $('#btnStop').addEventListener('click', () => {
+    state.stopped = true;
+    if(state.abortCtrl) state.abortCtrl.abort();
+  });
+  $('#btnCopy').addEventListener('click', async () => {
+    const f = state.files[state.activeFile];
+    if(!f) return;
+    try{ await navigator.clipboard.writeText(f.code); }
+    catch(e){
+      const ta = document.createElement('textarea');
+      ta.value = f.code; document.body.appendChild(ta); ta.select();
+      document.execCommand('copy'); ta.remove();
+    }
+    $('#btnCopy').textContent = '✅ Скопировано';
+    setTimeout(() => { $('#btnCopy').textContent = '📋 Копировать файл'; }, 1500);
+  });
+  $('#btnDlFile').addEventListener('click', () => {
+    const f = state.files[state.activeFile];
+    if(f) downloadBlob(f.name, new Blob([f.code], {type:'text/plain;charset=utf-8'}));
+  });
+  $('#btnDlZip').addEventListener('click', () => {
+    if(!state.files.length) return;
+    const objs = state.files.map(f => ({name:f.name, text:f.code}));
+    objs.push({name:'protocol.md', text:buildProtocol()});
+    downloadBlob('ai_team_project.zip', makeZip(objs));
+  });
+  $('#btnDlLog').addEventListener('click', () => {
+    downloadBlob('team_protocol.md', new Blob([buildProtocol()], {type:'text/markdown;charset=utf-8'}));
+  });
+}
+document.addEventListener('DOMContentLoaded', init);
+</script>
+</body>
+</html>
